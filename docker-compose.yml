@@ -1,0 +1,96 @@
+services:
+  psql_univ_db:
+    image: postgres:16
+    hostname: psql_univ_db
+    container_name: psql_univ_db
+    environment:
+      POSTGRES_USER: ${PSQL_USER}
+      POSTGRES_PASSWORD: ${PSQL_PASSWORD}
+      POSTGRES_DB: ${PSQL_DB}
+    volumes:
+      - psql_db_volume_universal:/var/lib/postgresql/data
+      - spark_master_spark_datasets:/tmp/spark_datasets
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-U", "${PSQL_USER}", "-d", "${PSQL_DB}" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - airflow_base_network
+  mysql_univ_db:
+    image: mysql:8.0
+    container_name: mysql_univ_db
+    env_file:
+      - .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DB}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - ./mysql/:/etc/mysql/conf.d/
+      - mysql_univ_db_volume:/var/lib/mysql
+      - spark_master_spark_datasets:/tmp/spark_datasets
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - airflow_base_network
+  
+  mongo_univ_db:
+    image: mongo:8.0
+    container_name: mongo_univ_db
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE}
+    volumes:
+      - mongo_univ_db_volume:/data/db
+      - spark_master_spark_datasets:/tmp/spark_datasets
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - airflow_base_network
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: clickhouse-server
+    ports:
+      - "${CLICKHOUSE_HTTP_PORT}:8123"
+      - "${CLICKHOUSE_NATIVE_PORT}:9000"
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: ${CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT}
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - ${CLICKHOUSE_VOLUME}:/var/lib/clickhouse
+      - ./clickhouse/config.d:/etc/clickhouse-server/config.d
+      - spark_master_spark_datasets:/tmp/spark_datasets
+    networks:
+      - airflow_base_network
+
+volumes:
+  psql_db_volume_universal:
+  mysql_univ_db_volume:
+  mongo_univ_db_volume:
+  clickhouse_data:
+    name: ${CLICKHOUSE_VOLUME}
+  spark_master_spark_datasets:
+    external: true
+
+networks:
+  airflow_base_network:
+    external: true
