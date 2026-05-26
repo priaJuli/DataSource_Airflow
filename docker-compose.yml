@@ -62,10 +62,11 @@ services:
       - airflow_base_network
   clickhouse:
     image: clickhouse/clickhouse-server:latest
-    container_name: clickhouse-server
+    container_name: clickhouse_server
     ports:
       - "${CLICKHOUSE_HTTP_PORT}:8123"
       - "${CLICKHOUSE_NATIVE_PORT}:9000"
+      - "9009:9009" # For inter-server communication (if needed)
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER}
@@ -77,17 +78,47 @@ services:
         hard: 262144
     volumes:
       - ${CLICKHOUSE_VOLUME}:/var/lib/clickhouse
-      - ./clickhouse/config.d:/etc/clickhouse-server/config.d
+      - clickhouse-logs:/var/log/clickhouse-server
+      - ./clickhouse/config/config.xml:/etc/clickhouse-server/config.d/custom-config.xml:ro
+      - ./clickhouse/config/users.xml:/etc/clickhouse-server/users.d/custom-users.xml:ro
       - spark_master_spark_datasets:/tmp/spark_datasets
     networks:
       - airflow_base_network
 
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafka-broker
+    hostname: kafka-broker
+    ports:
+      - "9092:9092" # For host machine desktop tool access
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka-broker:29093'
+      KAFKA_LISTENERS: 'SASL_PLAINTEXT://:29092,CONTROLLER://:29093,SASL_PLAINTEXT_HOST://:9092'
+      KAFKA_ADVERTISED_LISTENERS: 'SASL_PLAINTEXT://kafka:29092,SASL_PLAINTEXT_HOST://localhost:9092'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_PLAINTEXT_HOST:SASL_PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'SASL_PLAINTEXT'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_SASL_ENABLED_MECHANISMS: 'PLAIN'
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: 'PLAIN'
+      KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_OPTS: '-Djava.security.auth.login.config=/etc/kafka/secrets/broker_jaas.conf'
+    networks:
+      - airflow_base_network
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+      - ./kafka_config:/etc/kafka/secrets
+
 volumes:
   psql_db_volume_universal:
+  kafka_data:
   mysql_univ_db_volume:
   mongo_univ_db_volume:
   clickhouse_data:
     name: ${CLICKHOUSE_VOLUME}
+  clickhouse-logs:
   spark_master_spark_datasets:
     external: true
 

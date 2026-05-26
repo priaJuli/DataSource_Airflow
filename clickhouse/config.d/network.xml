@@ -1,0 +1,4 @@
+<clickhouse>
+    <!-- Listen on ALL IPv4 and IPv6 network adapters (Mandatory for Docker) -->
+    <listen_host>::</listen_host>
+</clickhouse>

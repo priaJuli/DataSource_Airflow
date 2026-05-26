@@ -47,3 +47,7 @@ COPY name_table TO '/tmp/export_data.csv' WITH (FORMAT CSV, HEADER);
 -- 2. Import from a local machine file via psql console (Recommended for Docker environments)
 
 \copy name_table FROM '/home/user/datasets/raw_data.csv' WITH (FORMAT CSV, HEADER, DELIMITER ',');
+
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE tablename = 'transaction_east';

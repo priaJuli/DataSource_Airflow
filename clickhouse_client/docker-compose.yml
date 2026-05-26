@@ -1,0 +1,22 @@
+services:
+
+  ch-ui:
+    image: ghcr.io/caioricciuti/ch-ui:latest
+    container_name: clickhouse-ui
+    ports:
+      - "3488:3488" # Web UI port
+    environment:
+      - PORT=3488
+      - VITE_CLICKHOUSE_URL=http://clickhouse-server:8123
+      - VITE_CLICKHOUSE_USER=ariflow
+      - VITE_CLICKHOUSE_PASS=airflow
+      - CONNECTION_NAME=Docker ClickHouse
+      - APP_SECRET_KEY=Test123!
+    volumes:
+      - ./ch-ui-data:/app/data
+    networks:
+      - airflow_base_network
+
+networks:
+  airflow_base_network:
+    external: true
