@@ -120,7 +120,6 @@ volumes:
     name: ${CLICKHOUSE_VOLUME}
   clickhouse-logs:
   spark_master_spark_datasets:
-    external: true
 
 networks:
   airflow_base_network:
